@@ -70,10 +70,10 @@ function saveRecordToSheet(sheet, data, isClassSheet) {
   if (!sheet) return { bestScore: 0, isUpdate: false };
   ensureStandardHeader(sheet, isClassSheet);
 
-  var targetClass = String(data.className || "").trim();
+  var targetClass = String(data.className || data.class || "").trim();
   var targetClassNorm = normalizeClassStr(targetClass);
   var targetSeat = formatSeatWithPadding(data.seat);
-  var targetName = String(data.name || "").trim();
+  var targetName = String(data.name || data.studentName || "").trim();
   var nowTime = data.timestamp || new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei" });
   var switchCount = data.switchCount || 0;
   var switchAlert = switchCount > 3 ? (switchCount + " 次 (警示)") : (switchCount > 0 ? switchCount + " 次" : "0 次 (正常)");
@@ -225,7 +225,7 @@ function doPost(e) {
     }
     
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var rawClass = String(data.className || "").trim();
+    var rawClass = String(data.className || data.class || "").trim();
     var unitTitle = String(data.units || data.gameTitle || "").trim();
 
     // 1. 第一軌：尋找或建立該學生的班級專屬分頁（如 701, 702, 七甲, 七乙, 七丙）
@@ -334,6 +334,19 @@ function getScoresData() {
     var headers = rows[0].map(function(h) { return String(h).trim(); });
     var isNewFormat = headers[0] === "座號" && headers[2] && headers[2].includes("採計");
     var isOldFormat = headers[0] && headers[0].includes("時間") && headers[1] === "班級";
+    var flexSeatIdx = -1, flexNameIdx = -1, flexClassIdx = -1, flexScoreIdx = -1, flexUnitIdx = -1, flexTimeIdx = -1;
+    if (!isNewFormat && !isOldFormat) {
+      for (var c = 0; c < headers.length; c++) {
+        var h = headers[c];
+        if (flexSeatIdx === -1 && h.includes("座號")) flexSeatIdx = c;
+        else if (flexNameIdx === -1 && h.includes("姓名")) flexNameIdx = c;
+        else if (flexClassIdx === -1 && h.includes("班級")) flexClassIdx = c;
+        else if (flexScoreIdx === -1 && (h.includes("採計") || h.includes("總分") || h.includes("得分") || h.includes("分數"))) flexScoreIdx = c;
+        else if (flexUnitIdx === -1 && (h.includes("主題") || h.includes("遊戲") || h.includes("單元") || h.includes("範圍"))) flexUnitIdx = c;
+        else if (flexTimeIdx === -1 && h.includes("時間")) flexTimeIdx = c;
+      }
+    }
+    var isFlexFormat = !isNewFormat && !isOldFormat && flexSeatIdx >= 0 && flexNameIdx >= 0;
     
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i];
@@ -353,7 +366,7 @@ function getScoresData() {
           keywords: r[9],
           switchCount: r[10],
           statusNote: r[11],
-          units: sheetName
+          units: String(r[12] || "").trim() || sheetName
         });
       } else if (isOldFormat) {
         var clsOld = String(r[1] || "").trim();
@@ -371,6 +384,27 @@ function getScoresData() {
           switchCount: r[9],
           statusNote: r[10]
         });
+      } else if (isFlexFormat) {
+        var clsFlex = flexClassIdx >= 0 ? String(r[flexClassIdx] || "").trim() : normalizeClassStr(sheetName);
+        if (clsFlex) classSet[clsFlex] = true;
+        var flexScoreVal = flexScoreIdx >= 0 ? (Number(r[flexScoreIdx]) || 0) : 0;
+        var flexSeatStr = String(r[flexSeatIdx] || "").replace(/號/g, "").trim();
+        var flexNameStr = String(r[flexNameIdx] || "").trim();
+        if (flexSeatStr && flexNameStr) {
+          records.push({
+            seat: flexSeatStr,
+            name: flexNameStr,
+            finalScore: flexScoreVal,
+            className: clsFlex || sheetName,
+            timestamp: flexTimeIdx >= 0 ? r[flexTimeIdx] : "",
+            originalScore: flexScoreVal,
+            errorCount: 0,
+            keywords: "",
+            switchCount: "",
+            statusNote: "",
+            units: (flexUnitIdx >= 0 ? String(r[flexUnitIdx] || "").trim() : "") || sheetName
+          });
+        }
       }
     }
   });
@@ -668,6 +702,19 @@ function doGet(e) {
     var dataJson = getScoresData();
     return ContentService.createTextOutput(JSON.stringify(dataJson))
       .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // 3. 試算表綁定與分頁診斷端點
+  if (action === "info") {
+    var ssInfo = SpreadsheetApp.getActiveSpreadsheet();
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "ok",
+      spreadsheetId: ssInfo.getId(),
+      spreadsheetName: ssInfo.getName(),
+      sheets: ssInfo.getSheets().map(function(s) {
+        return { name: s.getName(), rows: s.getLastRow() };
+      })
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 
   return ContentService.createTextOutput(JSON.stringify({ status: "running", time: new Date() }))

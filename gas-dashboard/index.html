@@ -818,9 +818,9 @@
             <option value="708">708 班</option>
             <option value="709">709 班</option>
             <option value="710" selected>710 班</option>
-            <option value="七甲">七甲</option>
-            <option value="七乙">七乙</option>
-            <option value="七丙">七丙</option>
+            <option value="七甲">7甲</option>
+            <option value="七乙">7乙</option>
+            <option value="七丙">7丙</option>
           </select>
         </div>
 
@@ -933,7 +933,7 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="btn-control" onclick="closeManualGradeModal()">取消</button>
-        <button type="button" class="btn-act btn-act-green" onclick="submitManualGrade()">確認補登並點燈 ✅</button>
+        <button type="button" id="btnSubmitManualGrade" class="btn-act btn-act-green" onclick="submitManualGrade()">確認補登並點燈 ✅</button>
       </div>
     </div>
   </div>
@@ -946,7 +946,12 @@
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycbzDHUfJKbGtgfYM5a1PHpQzbW2JGZL3zFTh582r95vcOKupGRfZVa0ToHbbfX1MirzbbQ/exec";
     let rawRecords = [];
     let isTeacherScoreShown = false;
-    let currentHall = localStorage.getItem("bio_dash_selected_hall") || "hall1"; // 'hall1' (綠) | 'hall2' (粉)
+    const urlHallParam = new URLSearchParams(window.location.search).get("hall");
+    const defaultHallByPath = location.pathname.includes("bio-standalone-games") ? "hall2" : "hall1";
+    const HALL_STORAGE_KEY = "bio_dash_selected_hall_" + defaultHallByPath;
+    let currentHall = (urlHallParam === "hall1" || urlHallParam === "hall2")
+      ? urlHallParam
+      : (localStorage.getItem(HALL_STORAGE_KEY) || defaultHallByPath); // 'hall1' (綠) | 'hall2' (紫)
     let currentColorMode = localStorage.getItem("bio_dash_color_mode") || "light"; // 'light' | 'dark'
 
     // 大廳一 17 款共用題庫遊戲清單
@@ -980,7 +985,7 @@
     // 0. 主題樣式應用與切換
     function applyThemes() {
       const root = document.documentElement;
-      root.setAttribute("data-hall-theme", currentHall === "hall2" ? "pink" : "green");
+      root.setAttribute("data-hall-theme", currentHall === "hall2" ? "purple" : "green");
       root.setAttribute("data-color-mode", currentColorMode);
 
       const titleEl = document.getElementById("dashboardMainTitle");
@@ -989,7 +994,7 @@
       if (hallSelect) hallSelect.value = currentHall;
 
       if (currentHall === "hall2") {
-        if (titleEl) titleEl.textContent = "🌸 大廳二：獨立遊戲即時儀表板";
+        if (titleEl) titleEl.textContent = "🔮 大廳二：獨立遊戲即時儀表板";
         if (subTitleEl) subTitleEl.textContent = "獨立單元遊戲 ‧ 即時大螢幕點名 ‧ 專屬單元題庫";
       } else {
         if (titleEl) titleEl.textContent = "🌿 大廳一：互動遊戲即時儀表板";
@@ -1010,7 +1015,7 @@
     // 🔮 切換大廳色快捷鍵 (綠/紫一鍵切換)
     function toggleHallColor() {
       currentHall = (currentHall === "hall1") ? "hall2" : "hall1";
-      localStorage.setItem("bio_dash_selected_hall", currentHall);
+      localStorage.setItem(HALL_STORAGE_KEY, currentHall);
       applyThemes();
       updateUnitDropdown();
       renderDashboard();
@@ -1029,7 +1034,7 @@
     function onHallChange() {
       const sel = document.getElementById("hallSelect");
       currentHall = sel.value;
-      localStorage.setItem("bio_dash_selected_hall", currentHall);
+      localStorage.setItem(HALL_STORAGE_KEY, currentHall);
       applyThemes();
       updateUnitDropdown();
       renderDashboard();
@@ -1057,7 +1062,7 @@
       unitSelect.appendChild(optGroup);
 
       // 檢查試算表中是否有額外單元分頁
-      const classRegex = /^(7\d{2}|七[甲乙丙]|\d+班|[一二三四五六七八九]班)/;
+      const classRegex = /^(7\d{2}|[7七][甲乙丙]|\d+班|[一二三四五六七八九]班)/;
       const extraSet = new Set();
       rawRecords.forEach(r => {
         const u = String(r.units || "").trim();
@@ -1129,7 +1134,7 @@
     }
 
     // 3. 連線抓取 Google 試算表最新成績
-    function fetchLiveScores() {
+    function fetchLiveScores(onDone) {
       const btn = document.getElementById("btnRefresh");
       if (btn) {
         btn.textContent = "⏳ 刷新中...";
@@ -1146,8 +1151,10 @@
           showToast("✅ 已同步最新資料 (" + rawRecords.length + " 筆紀錄)");
           updateUnitDropdown();
           renderDashboard();
+          if (typeof onDone === "function") onDone(rawRecords);
         } else {
           showToast("⚠️ 未取得成績紀錄或資料為空");
+          if (typeof onDone === "function") onDone([]);
         }
       }
 
@@ -1158,6 +1165,7 @@
         }
         console.error("fetchLiveScores error:", err);
         showToast("⚠️ 取得資料發生問題：" + err);
+        if (typeof onDone === "function") onDone(null);
       }
 
       // 情況 A：若在 Google Apps Script 環境中運行
@@ -1183,13 +1191,14 @@
       const u = String(recordUnit || '').trim();
       const t = String(targetUnit || '').trim();
       if (u === t || u.includes(t) || t.includes(u)) return true;
-      // 萃取中文核心名稱比對（排除 Emoji 與副標題冒號前後）
-      const cleanCore = (s) => s.replace(/^[\p{Emoji}\s]+/u, '').split(/[:：]/)[0].trim();
+      // 萃取中文核心名稱比對（排除 Emoji 與括號/冒號前後）
+      const cleanCore = (s) => s.replace(/^[\p{Emoji}\uFE0F\u200D\s]+/gu, '').split(/[:：(（]/)[0].trim();
       const uCore = cleanCore(u);
       const tCore = cleanCore(t);
       if (uCore && tCore && (uCore.includes(tCore) || tCore.includes(uCore))) return true;
-      // 若學生記錄在通用『測驗成績紀錄』分頁，且該遊戲也是近期測驗，寬容採計
-      if (u === '測驗成績紀錄' || u === '自訂範圍') return true;
+      // 若學生記錄在通用『測驗成績紀錄』/『所有成績彙整』/『手動補登』分頁，寬容採計
+      if (u === '測驗成績紀錄' || u === '所有成績彙整' || u === '自訂範圍' ||
+          u === '課堂實體手動補登' || u === '課堂手動補登' || u === '手動補登') return true;
       return false;
     }
 
@@ -1210,11 +1219,13 @@
       if (selectedUnit && selectedUnit !== "ALL") {
         classRecords = classRecords.filter(r => isUnitMatching(r.units, selectedUnit));
       } else {
-        // 若選 ALL，保留此班所有紀錄或當前大廳紀錄
+        // 若選 ALL，保留此班所有紀錄（含通用總表、手動補登與班級分頁回傳）或當前大廳紀錄
         const targetList = (currentHall === "hall2") ? HALL2_GAMES : HALL1_GAMES;
+        const classTabRegex = /^(7\d{2}|[7七][甲乙丙])$/;
+        const genericUnits = ['測驗成績紀錄', '所有成績彙整', '自訂範圍', '課堂實體手動補登', '課堂手動補登', '手動補登'];
         classRecords = classRecords.filter(r => {
           const u = String(r.units || "").trim();
-          if (u === '測驗成績紀錄' || u === '自訂範圍') return true;
+          if (!u || genericUnits.includes(u) || classTabRegex.test(u)) return true;
           return targetList.some(g => isUnitMatching(u, g));
         });
       }
@@ -1241,6 +1252,7 @@
           }
         }
       });
+      window._currentStudentMap = studentMap;
 
       // 1. 渲染測驗榮譽英雄榜 (Top 5)
       const top5List = document.getElementById("top5List");
@@ -1334,7 +1346,7 @@
     // 5. 點擊座號卡：未交者點擊切換請假，已交者點擊查看學生詳情
     function handleSeatCardClick(seatNum, isSubmitted, isAbsent) {
       if (isSubmitted) {
-        const record = rawRecords.find(r => 
+        const record = (window._currentStudentMap && window._currentStudentMap.get(seatNum)) || rawRecords.find(r => 
           normalizeClassStr(r.className) === normalizeClassStr(document.getElementById("classSelect").value) &&
           normalizeSeatNum(r.seat) === seatNum
         );
@@ -1550,22 +1562,49 @@
         seat: seatFormatted,
         name: name,
         score: score,
+        originalScore: score,
+        finalScore: score,
+        gameTitle: remark,
         units: remark,
         note: "老師手動補登"
+      };
+
+      const submitBtn = document.getElementById("btnSubmitManualGrade");
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.dataset.origText = submitBtn.textContent;
+        submitBtn.textContent = "⏳ 傳送中...";
+      }
+      const restoreBtn = () => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = submitBtn.dataset.origText || "確認補登並點燈 ✅";
+        }
+      };
+
+      const handleManualSuccess = () => {
+        closeManualGradeModal();
+        fetchLiveScores((records) => {
+          if (Array.isArray(records) && records.length === 0) {
+            showToast("⚠️ 補登已送出，但目前試算表回傳 0 筆紀錄；請確認 GAS 已重新部署最新 Code.gs 並綁定正確試算表！");
+          } else {
+            showToast("✅ " + seatFormatted + " 號 " + name + " 成績補登成功！");
+          }
+        });
       };
 
       if (typeof google !== "undefined" && google.script && google.script.run) {
         google.script.run
           .withSuccessHandler(function(res) {
+            restoreBtn();
             if (res && res.status === "success") {
-              showToast("✅ " + seatFormatted + " 號 " + name + " 成績補登成功！");
-              closeManualGradeModal();
-              fetchLiveScores();
+              handleManualSuccess();
             } else {
               alert("補登失敗：" + (res ? res.message : "未知錯誤"));
             }
           })
           .withFailureHandler(function(err) {
+            restoreBtn();
             alert("補登連線失敗：" + err);
           })
           .saveManualScoreBackend(payload);
@@ -1576,18 +1615,25 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         })
-        .then(res => res.json())
+        .then(async res => {
+          const text = await res.text();
+          let json = null;
+          try { json = JSON.parse(text); } catch (_) {}
+          if (!res.ok) throw new Error((json && json.message) || ("HTTP " + res.status));
+          if (!json) throw new Error("GAS 回應非 JSON 格式，請檢查 Web App 部署權限");
+          return json;
+        })
         .then(res => {
+          restoreBtn();
           if (res && res.status === "success") {
-            showToast("✅ " + seatFormatted + " 號 " + name + " 成績補登成功！");
-            closeManualGradeModal();
-            fetchLiveScores();
+            handleManualSuccess();
           } else {
             alert("補登失敗：" + (res ? res.message : "未知錯誤"));
           }
         })
         .catch(err => {
-          alert("補登連線失敗：" + err);
+          restoreBtn();
+          alert("補登連線失敗：" + err.message);
         });
       }
     }
