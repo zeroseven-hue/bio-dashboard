@@ -1,6 +1,6 @@
 ﻿/**
  * ==========================================================================
- * 🌿 國中生物快閃測驗後端服務與即時教師儀表板（復古琥珀金版 - 旗艦升級）
+ * 🌿 國中生物雙大廳（大廳一森林翠綠 ‧ 大廳二星空魅紫）共用成績後端與即時儀表板 API
  * 包含：
  * 1. 方案 A：依測驗範圍（如「南一版 (2-3 植物如何製造養分)」）自動建立獨立分頁
  * 2. 智慧整理最優成績：前三欄依序為【座號】、【姓名】、【採計總分(最高分)】，方便老師一秒複製登記！
@@ -58,7 +58,7 @@ function ensureStandardHeader(sheet, isClassSheet) {
       "原始得分(第1階段)", "訂正後得分(第2階段)", "加分後總分(第3階段)", 
       "錯題數", "錯題與補救訂正關鍵字", "跳出視窗次數", "狀態備註", "測驗主題/遊戲"
     ]);
-    var headerColor = isClassSheet ? "#0f766e" : "#b45309"; // 班級分頁為翡翠綠，單元/彙整總表為琥珀金
+    var headerColor = isClassSheet ? "#16a34a" : "#7c3aed"; // 班級分頁為大廳一森林翠綠，遊戲/彙整分頁為大廳二星空魅紫
     sheet.getRange(1, 1, 1, 13).setBackground(headerColor).setFontColor("#FFFFFF").setFontWeight("bold");
     sheet.setFrozenRows(1);
     sheet.setFrozenColumns(3); // 凍結座號、姓名、最高採計分
@@ -561,7 +561,7 @@ function 一鍵修復並美化所有分頁() {
   美化所有分頁();
 }
 
-// 6. 頂級美化排版核心引擎（深翡翠綠/琥珀金、護眼斑馬紋、最適欄寬、座號姓名雙凍結、高低分條件格式化）
+// 6. 頂級美化排版核心引擎（森林翠綠/星空魅紫雙大廳配色、護眼斑馬紋、最適欄寬、座號姓名雙凍結、高低分條件格式化）
 function applyUltraBeautification(sheet) {
   if (!sheet) return;
   var lastRow = Math.max(sheet.getLastRow(), 1);

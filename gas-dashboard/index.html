@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏆</text></svg>">
   <style>
     /* ========================================================
-       🎨 雙大廳色系定義：大廳一 (翠綠) vs 大廳二 (玫瑰粉)
+       🎨 雙大廳色系定義：大廳一 (森林翠綠) vs 大廳二 (星空魅紫)
        🌓 雙模式支援：明亮模式 (預設) vs 深色模式
        ======================================================== */
     
@@ -53,8 +53,7 @@
     }
 
     /* 2. 大廳二 ‧ 星空魅紫主題 (明亮) */
-    [data-hall-theme="purple"][data-color-mode="light"],
-    [data-hall-theme="pink"][data-color-mode="light"] {
+    [data-hall-theme="purple"][data-color-mode="light"] {
       --bg-page: radial-gradient(circle at 50% 0%, #f5f3ff 0%, #faf5ff 60%, #ede9fe 100%);
       --body-bg: #faf5ff;
       --card-bg: #ffffff;
@@ -136,8 +135,7 @@
     }
 
     /* 4. 大廳二 ‧ 星空魅紫主題 (深色星艦) */
-    [data-hall-theme="purple"][data-color-mode="dark"],
-    [data-hall-theme="pink"][data-color-mode="dark"] {
+    [data-hall-theme="purple"][data-color-mode="dark"] {
       --bg-page: radial-gradient(circle at top, #1e1035 0%, #0c0517 100%);
       --body-bg: #0c0517;
       --card-bg: rgba(30, 16, 53, 0.9);
@@ -295,10 +293,10 @@
     }
 
     .btn-hall-switch {
-      background: linear-gradient(135deg, #16a34a, #db2777);
+      background: linear-gradient(135deg, #16a34a, #7c3aed);
       color: #ffffff;
       border: none;
-      box-shadow: 0 4px 14px rgba(219, 39, 119, 0.25);
+      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.28);
     }
 
     .btn-refresh {
